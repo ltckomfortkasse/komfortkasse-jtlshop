@@ -67,7 +67,8 @@ class KK_Controller {
 				'mCryptSecretKey',
 				'mCryptIV',
 				'testMCryptEnc',
-				'testBase64Enc' 
+				'testBase64Enc',
+				'pairingtoken'
 		);
 		$filters = array (
 				'order_id' => 'int',
@@ -113,8 +114,13 @@ class KK_Controller {
 	
 	public function process($oPlugin) {
 		$this->oPlugin = $oPlugin;
+		// plain text, never HTML
+		if (! headers_sent ()) {
+			header ( 'Content-Type: text/plain; charset=utf-8' );
+			header ( 'X-Content-Type-Options: nosniff' );
+		}
 		// the real processing switch
-		$action = strtolower ( $this->getRequestParameter ( 'action' ) );
+		$action = strtolower ( ( string ) $this->getRequestParameter ( 'action' ) );
 		$action .= 'Action';
 		
 		if (method_exists ( $this, $action )) {

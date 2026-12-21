@@ -50,6 +50,192 @@ class Komfortkasse_Config
 
     const privatekey = 'privatekey';
 
+    // One-time pairing token: only its hash and the expiry time are stored, as plugin settings without a definition
+    // in info.xml. JTL-Shop neither shows nor loads them; only the token functions below read them.
+    const pairingtoken_hash = 'pairingtoken_hash';
+
+    const pairingtoken_expires = 'pairingtoken_expires';
+
+    const PAIRINGTOKEN_LIFETIME = 3600;
+
+    const CONNECT_URL = 'https://ssl.komfortkasse.eu/public/shop-connect';
+
+    /**
+     * Create a new one-time pairing token. It replaces an older one.
+     *
+     * @return string the token; only its hash is stored
+     */
+    public static function createPairingToken()
+    {
+        $token = bin2hex(random_bytes(32));
+        self::setStoredValue(self::pairingtoken_expires, (string) (time() + self::PAIRINGTOKEN_LIFETIME));
+        self::setStoredValue(self::pairingtoken_hash, hash('sha256', $token));
+        return $token;
+    }
+
+    // end createPairingToken()
+
+    /**
+     * Check a pairing token without using it up.
+     *
+     * @param string $token
+     *            Token
+     *
+     * @return bool
+     */
+    public static function isPairingTokenValid($token)
+    {
+        $hash = self::getStoredValue(self::pairingtoken_hash);
+        $expires = self::getStoredValue(self::pairingtoken_expires);
+        if (! self::hasValue($hash) || ! self::hasValue($expires) || (int) $expires <= time()) {
+            return false;
+        }
+        return hash_equals($hash, hash('sha256', (string) $token));
+    }
+
+    // end isPairingTokenValid()
+
+    /**
+     * Use up a pairing token. Only one request can succeed, even if several arrive at the same time.
+     *
+     * @param string $token
+     *            Token
+     *
+     * @return bool
+     */
+    public static function consumePairingToken($token)
+    {
+        if (! self::isPairingTokenValid($token)) {
+            return false;
+        }
+        $db = \JTL\Shop::Container()->getDB();
+        $deleted = $db->delete('tplugineinstellungen', array(
+            'kPlugin',
+            'cName',
+            'cWert'
+        ), array(
+            self::getPluginId(),
+            self::pairingtoken_hash,
+            hash('sha256', (string) $token)
+        ));
+        if ($deleted < 1) {
+            return false;
+        }
+        $db->delete('tplugineinstellungen', array(
+            'kPlugin',
+            'cName'
+        ), array(
+            self::getPluginId(),
+            self::pairingtoken_expires
+        ));
+        return true;
+    }
+
+    // end consumePairingToken()
+
+    /**
+     * Is an access code stored? Read from the database, past the plugin cache of JTL-Shop.
+     *
+     * @return bool
+     */
+    public static function hasAccessCode()
+    {
+        return self::hasValue(self::getStoredValue(self::accesscode));
+    }
+
+    // end hasAccessCode()
+
+    /**
+     * Is this a real value? Old versions stored 'undefined'.
+     *
+     * @param mixed $value
+     *            Value
+     *
+     * @return bool
+     */
+    public static function hasValue($value)
+    {
+        return $value !== null && $value !== false && $value !== '' && $value !== 'undefined';
+    }
+
+    // end hasValue()
+
+    /**
+     * Read a plugin setting directly from the database, past the plugin cache of JTL-Shop.
+     *
+     * @param string $name
+     *            Name of the setting
+     *
+     * @return string|null
+     */
+    public static function getStoredValue($name)
+    {
+        $row = \JTL\Shop::Container()->getDB()->select('tplugineinstellungen', array(
+            'kPlugin',
+            'cName'
+        ), array(
+            self::getPluginId(),
+            $name
+        ));
+        return isset($row->cWert) ? (string) $row->cWert : null;
+    }
+
+    // end getStoredValue()
+
+    /**
+     * Write a plugin setting directly to the database.
+     *
+     * @param string $name
+     *            Name of the setting
+     * @param string $value
+     *            Value
+     *
+     * @return void
+     */
+    private static function setStoredValue($name, $value)
+    {
+        $id = self::getPluginId();
+        $db = \JTL\Shop::Container()->getDB();
+        $db->delete('tplugineinstellungen', array(
+            'kPlugin',
+            'cName'
+        ), array(
+            $id,
+            $name
+        ));
+        $db->insert('tplugineinstellungen', (object) array(
+            'kPlugin' => $id,
+            'cName' => $name,
+            'cWert' => $value
+        ));
+    }
+
+    // end setStoredValue()
+
+    /**
+     * @return \JTL\Plugin\PluginInterface
+     */
+    private static function getPlugin()
+    {
+        $oPlugin = KK_Controller::getInstance()->get_oPlugin();
+        if (! isset($oPlugin)) {
+            global $oPlugin;
+        }
+        return $oPlugin;
+    }
+
+    // end getPlugin()
+
+    /**
+     * @return int
+     */
+    private static function getPluginId()
+    {
+        return (int) self::getPlugin()->getID();
+    }
+
+    // end getPluginId()
+
     /**
      * Set Config.
      *
@@ -62,19 +248,10 @@ class Komfortkasse_Config
      */
     public static function setConfig($constantKey, $value)
     {
-        $oPlugin = KK_Controller::getInstance()->get_oPlugin();
-        if (! isset($oPlugin)) {
-            global $oPlugin;
-        }
-        $id = $oPlugin->getID();
+        $oPlugin = self::getPlugin();
+        $id = self::getPluginId();
 
-        $sql = "DELETE from tplugineinstellungen where cName like '{$constantKey}' AND kPlugin = {$id}";
-        \JTL\Shop::Container()->getDB()->query($sql, 3);
-
-        $row['kPlugin'] = $id;
-        $row['cName'] = $constantKey;
-        $row['cWert'] = $value;
-        \JTL\Shop::Container()->getDB()->insert("tplugineinstellungen", (object) $row);
+        self::setStoredValue($constantKey, $value);
 
         $options = $oPlugin->getConfig()->getOptions();
         foreach ($options as $o) {
@@ -82,6 +259,11 @@ class Komfortkasse_Config
                 $o->value = $value;
             }
         }
+
+        // JTL-Shop caches the plugin with its settings; later requests must see the new value
+        \JTL\Shop::Container()->getCache()->flushTags(array(
+            \CACHING_GROUP_PLUGIN . '_' . $id
+        ));
 
         /*
          * $found = false;

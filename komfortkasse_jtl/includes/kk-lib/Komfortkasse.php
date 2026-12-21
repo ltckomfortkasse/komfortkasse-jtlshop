@@ -11,7 +11,7 @@ require_once 'Komfortkasse_Order.php';
 class Komfortkasse
 {
 
-    const PLUGIN_VER = '1.9.7';
+    const PLUGIN_VER = '1.10.0';
 
     const MAXLEN_SSL = 117;
 
@@ -131,6 +131,10 @@ class Komfortkasse
     /**
      * Init.
      *
+     * Connects the shop with Komfortkasse. New connection data is accepted only with a valid one-time pairing
+     * token, which is created in the shop admin (adminmenu/status.php). Without a token, only the stored access code
+     * is accepted. Error messages contain neither stored nor given values.
+     *
      * @return void
      */
     public static function init()
@@ -140,27 +144,40 @@ class Komfortkasse
         $ret .= 'connection:connectionsuccess|';
 
         $ret .= 'accesskey:';
+        $hashed = md5((string) Komfortkasse_Config::getRequestParameter('accesscode'));
+        $token = (string) Komfortkasse_Config::getRequestParameter('pairingtoken');
+
+        // All checks come before anything is stored.
+        if ($token !== '') {
+            $error = Komfortkasse_Config::isPairingTokenValid($token) ? null : 'Pairing token invalid or expired!';
+        } else {
+            $error = Komfortkasse::checkInitWithoutToken($hashed);
+        }
+        if ($error === null && ! hash_equals($hashed, (string) Komfortkasse_Config::getRequestParameter('accesscode_hash'))) {
+            $error = 'MD5 Hashes do not match!';
+        }
+        if ($error === null && $token !== '' && ! Komfortkasse_Config::consumePairingToken($token)) {
+            // used by another request in the meantime
+            $error = 'Pairing token invalid or expired!';
+        }
+        if ($error !== null) {
+            return Komfortkasse_Config::output($ret . $error);
+        }
+
         // Set access code.
-        $hashed = md5(Komfortkasse_Config::getRequestParameter('accesscode'));
-        $current = Komfortkasse_Config::getConfig(Komfortkasse_Config::accesscode);
-        if ($current != '' && $current !== 'undefined' && $current != $hashed) {
-            $ret .= ('Access Code already set! Shop ' . $current . ', given (hash) ' . $hashed);
-            return Komfortkasse_Config::output($ret);
-        }
-
-        if ($hashed != Komfortkasse_Config::getRequestParameter('accesscode_hash')) {
-            $ret .= ('MD5 Hashes do not match! Shop ' . $hashed . ' given ' . Komfortkasse_Config::getRequestParameter('accesscode_hash'));
-            return Komfortkasse_Config::output($ret);
-        }
-
         Komfortkasse_Config::setConfig(Komfortkasse_Config::accesscode, $hashed);
         $ret .= ('accesskeysuccess|');
+        if ($token !== '') {
+            // proves to Komfortkasse that the token has been checked (older versions ignore it)
+            $ret .= ('pairingtoken:pairingtokensuccess|');
+        }
 
         $ret .= ('apikey:');
         // Set API key.
-        $apikey = Komfortkasse_Config::getRequestParameter('apikey');
-        if (Komfortkasse_Config::getConfig(Komfortkasse_Config::apikey) != '' && Komfortkasse_Config::getConfig(Komfortkasse_Config::apikey) !== 'undefined' && Komfortkasse_Config::getConfig(Komfortkasse_Config::apikey) !== $apikey) {
-            $ret .= ('API Key already set! Shop ' . Komfortkasse_Config::getConfig(Komfortkasse_Config::apikey) . ', given ' . $apikey);
+        $apikey = (string) Komfortkasse_Config::getRequestParameter('apikey');
+        $currentApikey = Komfortkasse_Config::getStoredValue(Komfortkasse_Config::apikey);
+        if ($token === '' && Komfortkasse_Config::hasValue($currentApikey) && $currentApikey !== $apikey) {
+            $ret .= ('API Key already set!');
             return Komfortkasse_Config::output($ret);
         }
 
@@ -242,6 +259,28 @@ class Komfortkasse
     }
 
     // end init()
+
+    /**
+     * Check an init call without pairing token: only the stored access code is accepted.
+     *
+     * @param string $hashed
+     *            Hashed access code from the request
+     *
+     * @return string|null error message, null if accepted
+     */
+    private static function checkInitWithoutToken($hashed)
+    {
+        $current = Komfortkasse_Config::getStoredValue(Komfortkasse_Config::accesscode);
+        if (! Komfortkasse_Config::hasValue($current)) {
+            return 'Pairing token missing!';
+        }
+        if (! hash_equals($current, $hashed)) {
+            return 'Access Code already set!';
+        }
+        return null;
+    }
+
+    // end checkInitWithoutToken()
 
     /**
      * Update orders.

@@ -42,8 +42,9 @@ Komfortkasse versendet außerdem Zahlungserinnerungen an Käufer, behandelt Teil
 - **Vorhandene Zahlungsarten nutzen:** Das Plugin arbeitet mit den Zahlungsarten des Shops; in den Einstellungen wählen Sie sie aus den aktiven Zahlungsarten aus. Es fügt im Checkout keine eigene Zahlungsart hinzu.
 - **Echtzeit-Übertragung:** Komfortkasse liest neue Bestellungen regelmäßig aus dem Shop aus. Zusätzlich meldet das Plugin jede neue Bestellung sofort beim Bestellabschluss (Hook `HOOK_BESTELLABSCHLUSS_PAGE`), sodass der Käufer die Zahlungsinformationen ohne Wartezeit erhält. Code-Ergänzungen im Shop sind dafür nicht nötig. Das Plugin sendet die Meldung ausschließlich per HTTPS an `ssl.komfortkasse.eu` und prüft dabei das Zertifikat. Schlägt die Meldung fehl oder steht HTTPS nicht zur Verfügung, übernimmt Komfortkasse die Bestellung beim nächsten regelmäßigen Abruf.
 - **Verschlüsselte Übertragung:** Das Plugin überträgt die Daten verschlüsselt mit OpenSSL. Die Schlüssel setzt Komfortkasse beim Verbinden des Shops automatisch.
-- **Geschützter Aufruf:** Komfortkasse ruft das Plugin über die Adresse des Shops mit dem Parameter `kkapi` auf; JTL-Shop führt dann über den Hook `HOOK_INDEX_NAVI_HEAD_POSTGET` die Schnittstelle des Plugins aus. Bestelldaten gibt das Plugin nur gegen den Zugriffscode heraus; auch den Bestellstatus ändert es nur mit diesem Code. Den Zugriffscode speichert das Plugin nur als MD5-Hash, und einen bereits gesetzten Code überschreibt es beim Verbinden nicht.
-- **Statusseite:** Im Admin-Bereich zeigt der Reiter „Status“ des Plugins, ob der Shop mit Komfortkasse verbunden ist.
+- **Verbinden aus dem Admin-Bereich:** Die Verbindung startet mit einem Klick auf „Mit Komfortkasse verbinden“ im Reiter „Status“ des Plugins. Das Plugin erzeugt dabei ein Einmal-Token, das 60 Minuten gilt, und übergibt es mit der Shop-URL an Komfortkasse. So kann nur jemand mit Zugang zum Admin-Bereich den Shop verbinden.
+- **Geschützter Aufruf:** Komfortkasse ruft das Plugin über die Adresse des Shops mit dem Parameter `kkapi` auf; JTL-Shop führt dann über den Hook `HOOK_INDEX_NAVI_HEAD_POSTGET` die Schnittstelle des Plugins aus. Bestelldaten gibt das Plugin nur gegen den Zugriffscode heraus; auch den Bestellstatus ändert es nur mit diesem Code. Neue Verbindungsdaten nimmt es beim Verbinden (`init`) nur mit einem gültigen Einmal-Token an, das im Admin-Bereich des Shops erzeugt wurde. Ohne Token akzeptiert es nur den bereits gespeicherten Zugriffscode. Den Zugriffscode speichert das Plugin nur als MD5-Hash, das Token nur als SHA-256-Hash. Antworten sendet es als reinen Text, und Fehlermeldungen enthalten keine gespeicherten Werte.
+- **Statusseite:** Im Admin-Bereich zeigt der Reiter „Status“ des Plugins, ob der Shop mit Komfortkasse verbunden ist, mit dem Button zum Verbinden bzw. Neu verbinden.
 
 ## Voraussetzungen
 
@@ -53,6 +54,7 @@ Komfortkasse versendet außerdem Zahlungserinnerungen an Käufer, behandelt Teil
 - Aktive Zahlungsarten im Shop für die Zahlungsarten, die Komfortkasse übernehmen soll, z. B. Vorkasse per Überweisung, Rechnung oder Nachnahme
 - Empfohlen: PHP mit OpenSSL-Erweiterung, für die Verschlüsselung und für die Echtzeit-Übertragung per HTTPS. Ohne OpenSSL überträgt das Plugin die Daten nur Base64-kodiert; das ist keine Verschlüsselung.
 - Für die Echtzeit-Übertragung zusätzlich: `allow_url_fopen` in der PHP-Konfiguration aktiv
+- Der Shop muss für Komfortkasse aus dem Internet erreichbar sein, zum Verbinden per HTTPS mit gültigem Zertifikat und ohne Weiterleitung. Maßgeblich ist die Adresse `URL_SHOP` in `includes/config.JTL-Shop.ini.php`.
 - Für den Upload im Admin-Bereich: Schreibrechte im Ordner `plugins/` des Shops oder eine FTP-/SFTP-Verbindung in JTL-Shop ([JTL-Guide: Dateisystem](https://guide.jtl-software.com/jtl-shop/shop-erweitern/dateisystem/))
 
 ## Installation in JTL-Shop
@@ -62,7 +64,7 @@ Die Installation besteht aus vier Schritten: Plugin herunterladen, im Admin-Bere
 1. **Plugin herunterladen:** Auf der Seite [Komfortkasse für JTL-Shop](https://komfortkasse.eu/shopsysteme/jtl-shop/) über „Aktuelle Version herunterladen“ die ZIP-Datei mit dem Plugin laden. Den Quellcode des Plugins für JTL-Shop 5 enthält dieses Repository im Ordner `komfortkasse_jtl`.
 2. **Hochladen und installieren:** Im Admin-Bereich von JTL-Shop unter „Plugins“ → „Pluginverwaltung“ den Reiter „Upload“ öffnen, über „Auswählen“ die ZIP-Datei wählen und auf „Hochladen“ klicken. Danach im Reiter „Verfügbar“ das Komfortkasse-Plugin markieren und auf „Installieren“ klicken. Alternativ den Ordner `komfortkasse_jtl` entpackt nach `<Shop-Root>/plugins/` kopieren und das Plugin im Reiter „Verfügbar“ installieren.
 3. **Einstellungen prüfen:** Unter „Plugins“ → „Komfortkasse“ den Reiter „Einstellungen“ öffnen. „Export Bestellungen“ und „Update von Bestellungen“ müssen aktiv sein. Für Vorkasse, Rechnung und Nachnahme jeweils wählen: unter „Zahlungsmethoden“ die Zahlungsarten des Shops (leer lassen, wenn Komfortkasse eine Zahlungsart nicht übernehmen soll), unter „Status offen“ die Status offener Bestellungen (mehrere möglich), unter „Status bezahlt“ den Status bei Zahlungseingang und unter „Status Storno“ den Status bei Storno.
-4. **Shop verbinden:** Den Shop in Ihrem Komfortkasse-Account verbinden ([Erste Schritte: Einrichtung und Verbindung zum Shop](https://komfortkasse.freshdesk.com/support/solutions/articles/14000114082)). Die Felder im Abschnitt „Verbindung“ (Verschlüsselung, Access Code, API Key, Public Key, Private Key) füllt Komfortkasse dabei automatisch; sie dürfen nicht geändert werden. Danach meldet der Reiter „Status“: „Die Verbindung zum Shop wurde hergestellt.“
+4. **Shop verbinden:** Unter „Plugins“ → „Komfortkasse“ im Reiter „Status“ auf „Mit Komfortkasse verbinden“ klicken. In einem neuen Tab öffnet sich der Komfortkasse-Händlerbereich. Dort melden Sie sich an oder registrieren sich und bestätigen die Verbindung; Shop-URL und Shopsystem sind schon ausgefüllt. Die Felder im Abschnitt „Verbindung“ der Einstellungen (Verschlüsselung, Access Code, API Key, Public Key, Private Key) füllt Komfortkasse dabei automatisch; sie dürfen nicht geändert werden. Danach zeigt der Reiter „Status“ nach dem Neuladen „Verbunden“. Weitere Hinweise: [Erste Schritte: Einrichtung und Verbindung zum Shop](https://komfortkasse.freshdesk.com/support/solutions/articles/14000114082).
 
 Nach der Installation stehen in den Einstellungen diese Standardwerte (JTL-Bestellstatus):
 
@@ -86,9 +88,17 @@ Für ein Update laden Sie die neue Version wie bei der Installation in der Plugi
 2. Unter „Plugins“ → „Pluginverwaltung“ im Reiter „Upload“ die ZIP-Datei hochladen.
 3. In der Pluginverwaltung beim Komfortkasse-Plugin auf „Update“ klicken. Laut [JTL-Entwicklerdokumentation](https://jtl-devguide.readthedocs.io/projects/jtl-shop/de/latest/shop_plugins/allgemein.html) erkennt die Pluginverwaltung die neue Version automatisch und bietet dafür einen Update-Button an; nach dem Update ist das Plugin direkt aktiviert.
 
-Deinstallieren Sie das Plugin für ein Update nicht: Bei der Deinstallation löscht JTL-Shop alle Einstellungen des Plugins, auch die Verbindungsdaten. Der Shop müsste danach neu mit Komfortkasse verbunden werden.
+Deinstallieren Sie das Plugin für ein Update nicht: Bei der Deinstallation löscht JTL-Shop alle Einstellungen des Plugins, auch die Verbindungsdaten. Der Shop müsste danach neu mit Komfortkasse verbunden werden (Reiter „Status“, „Mit Komfortkasse verbinden“).
 
 ## Häufige Fragen
+
+### Wie verbinde ich den JTL-Shop neu mit Komfortkasse?
+
+Klicken Sie unter „Plugins“ → „Komfortkasse“ im Reiter „Status“ auf „Neu verbinden“ und bestätigen Sie die Verbindung in Komfortkasse. Zugriffscode, API-Key und Schlüssel trägt Komfortkasse dabei selbst neu ein; leeren müssen Sie die Felder vorher nicht. Das gilt auch, wenn der Shop zu einem anderen Komfortkasse-Account wechselt.
+
+### Was bedeutet „Pairing token missing!“ beim Verbinden?
+
+Der Shop ist noch nicht verbunden, und das Verbinden wurde nicht im Admin-Bereich von JTL-Shop gestartet. Klicken Sie dort im Reiter „Status“ des Plugins auf „Mit Komfortkasse verbinden“. Meldet das Plugin „Pairing token invalid or expired!“, ist das Einmal-Token abgelaufen oder schon benutzt; klicken Sie dann einfach noch einmal.
 
 ### Was kostet das Komfortkasse-Plugin für JTL-Shop?
 
@@ -136,4 +146,4 @@ Fragen zur Einrichtung beantworten die [Hilfe-Seiten](https://komfortkasse.fresh
 
 The plugin supports JTL-Shop 5.2 or later; an older plugin for JTL-Shop 4 is in the folder `komfortkasse_jtl4` (legacy). It does not add a payment method to the checkout; it works with the shop's existing payment methods. The plugin is free of charge; Komfortkasse itself is a paid service ([pricing](https://komfortkasse.eu/preise/)). When a payment arrives, the plugin sets the order to "Bezahlt" (paid) and records the payment, which JTL-Wawi picks up at its next sync.
 
-Installation: download the plugin ZIP from the landing page, upload it in the JTL-Shop admin under Plugins → Pluginverwaltung (tab "Upload"), install it from the tab "Verfügbar", check the settings and connect the shop in your Komfortkasse account. More information: [Komfortkasse for JTL-Shop](https://komfortkasse.eu/shopsysteme/jtl-shop/) · [Installation guide (English)](https://komfortkasse.freshdesk.com/support/solutions/articles/14000161592)
+Installation: download the plugin ZIP from the landing page, upload it in the JTL-Shop admin under Plugins → Pluginverwaltung (tab "Upload"), install it from the tab "Verfügbar", check the settings and click "Mit Komfortkasse verbinden" (connect with Komfortkasse) in the plugin's tab "Status". Log in to your Komfortkasse account and confirm the connection. The shop needs an https address with a valid certificate. More information: [Komfortkasse for JTL-Shop](https://komfortkasse.eu/shopsysteme/jtl-shop/) · [Installation guide (English)](https://komfortkasse.freshdesk.com/support/solutions/articles/14000161592)
