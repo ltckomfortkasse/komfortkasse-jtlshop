@@ -7,11 +7,11 @@
 - Der Shop muss per https erreichbar sein.
 - Fehlermeldungen beim Verbinden enthalten keine gespeicherten Werte mehr, Antworten kommen als Text (text/plain).
 - Ein neuer Zugriffscode wirkt sofort (der Plugin-Cache des Shops wird geleert).
-- Bestellungen: Übertragen werden nur noch Bestellungen der letzten zwölf Monate, Währungen als ISO-Code (z. B. EUR).
-- Uhrzeit des Zahlungseingangs: Die Minuten werden richtig gespeichert.
 
 ## 1.9.7
 
 - Benachrichtigung über neue Bestellungen nur noch über HTTPS.
 - Aktion „test“ verlangt den Zugriffscode, Vergleich mit hash_equals.
 - Robustere Verarbeitung von Parametern und unbekannten Bestellnummern, Anpassungen für PHP 8.2.
+- Bestellungen: Übertragen werden nur noch Bestellungen der letzten zwölf Monate, Währungen als ISO-Code (z. B. EUR).
+- Uhrzeit des Zahlungseingangs: Die Minuten werden richtig gespeichert.
