@@ -10,7 +10,7 @@
 	<ShopVersion>5.2.0</ShopVersion>
 	<PluginID>komfortkasse_jtl</PluginID>
 	<CreateDate>2023-07-12</CreateDate>
-	<Version>1.10.0</Version>
+	<Version>1.10.1</Version>
 	<Install>
 		<Adminmenu>
 			<Customlink sort="1">
@@ -133,31 +133,6 @@
 					</OptionsSource>
 				</Setting>		
 				
-				<Setting type="text" sort="9000" conf="N">
-					<Name>Verbindung</Name>
-					<ValueName>Verbindung</ValueName>
-					<Description>Felder werden beim Verbinden automatisch befüllt und dürfen nicht geändert werden. Zum Verbinden oder Neu-Verbinden im Reiter "Status" auf den Button klicken.</Description>
-				</Setting>
-				<Setting type="text" initialValue="" sort="9010" conf="Y">
-					<Name>Verschlüsselung</Name>
-					<ValueName>encryption</ValueName>
-				</Setting>
-				<Setting type="text" initialValue="" sort="9020" conf="Y">
-					<Name>Access Code</Name>
-					<ValueName>accesscode</ValueName>
-				</Setting>
-				<Setting type="text" initialValue="" sort="9030" conf="Y">
-					<Name>API Key</Name>
-					<ValueName>apikey</ValueName>
-				</Setting>
-				<Setting type="text" initialValue="" sort="9040" conf="Y">
-					<Name>Public Key</Name>
-					<ValueName>publickey</ValueName>
-				</Setting>
-				<Setting type="text" initialValue="" sort="9050" conf="Y">
-					<Name>Private Key</Name>
-					<ValueName>privatekey</ValueName>
-				</Setting>
 										
 			</Settingslink>
 		</Adminmenu>

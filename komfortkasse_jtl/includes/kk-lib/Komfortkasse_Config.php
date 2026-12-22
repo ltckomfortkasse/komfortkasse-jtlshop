@@ -50,6 +50,20 @@ class Komfortkasse_Config
 
     const privatekey = 'privatekey';
 
+    // Connection data, set only by init. Since 1.10.1 they are no settings in info.xml: the settings form of
+    // JTL-Shop saves every setting of its tab, and a page opened before connecting would overwrite the connection.
+    // JTL-Shop keeps their values on a plugin update and deletes them on uninstall; the tab "Status" shows them.
+    const CONNECTION_KEYS = array(
+        self::encryption,
+        self::accesscode,
+        self::apikey,
+        self::publickey,
+        self::privatekey
+    );
+
+    // connection data read in this request, see getConnectionValue()
+    private static $connectionValues = array();
+
     // One-time pairing token: only its hash and the expiry time are stored, as plugin settings without a definition
     // in info.xml. JTL-Shop neither shows nor loads them; only the token functions below read them.
     const pairingtoken_hash = 'pairingtoken_hash';
@@ -183,6 +197,24 @@ class Komfortkasse_Config
     // end getStoredValue()
 
     /**
+     * Read connection data, from the database once per request.
+     *
+     * @param string $name
+     *            one of CONNECTION_KEYS
+     *
+     * @return string|null
+     */
+    public static function getConnectionValue($name)
+    {
+        if (! array_key_exists($name, self::$connectionValues)) {
+            self::$connectionValues[$name] = self::getStoredValue($name);
+        }
+        return self::$connectionValues[$name];
+    }
+
+    // end getConnectionValue()
+
+    /**
      * Write a plugin setting directly to the database.
      *
      * @param string $name
@@ -208,6 +240,9 @@ class Komfortkasse_Config
             'cName' => $name,
             'cWert' => $value
         ));
+        if (in_array($name, self::CONNECTION_KEYS, true)) {
+            self::$connectionValues[$name] = $value === null ? null : (string) $value;
+        }
     }
 
     // end setStoredValue()
@@ -297,6 +332,10 @@ class Komfortkasse_Config
      */
     public static function getConfig($constantKey, $order = null)
     {
+        if (in_array($constantKey, self::CONNECTION_KEYS, true)) {
+            // empty like an empty settings field before 1.10.1
+            return (string) self::getConnectionValue($constantKey);
+        }
         $oPlugin = KK_Controller::getInstance()->get_oPlugin();
         if (! isset($oPlugin)) {
             global $oPlugin;
